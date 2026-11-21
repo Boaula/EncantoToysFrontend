@@ -6,11 +6,11 @@ import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Separator } from "../components/ui/separator";
 import { TagIdentificadoraPDV } from "../components/TagIdentificadoraPDV";
-import { pdvService, clienteService, caixaFinanceiroService, type Product, type CartItem } from "../../services/api";
+import { pdvService, clienteService, caixaFinanceiroService, type Product, 
+  type CartItem, type Cliente } from "../../services/api";
 import { Search, X, CreditCard, Banknote, Smartphone, Trash2, Plus, Minus, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../components/ui/dialog";
-import { ModalCalculadoraTroco } from "../components/ModalCalculadoraTroco";
 import { obterAlertaValidade } from "../../services/validators";
 
 import {
@@ -30,19 +30,45 @@ const [nomeCliente, setNomeCliente] = useState("");
 const [telefoneCliente, setTelefoneCliente] = useState("");
 const [salvandoCliente, setSalvandoCliente] = useState(false);
 
-const seguirParaPagamento = () => {
-  setMostrarCadastroRapido(false);
-  setNomeCliente("");
-  setTelefoneCliente("");
-  setShowPaymentDialog(true);};
+  const seguirParaPagamento = (
+    cliente: Pick<Cliente, "id" | "nome"> | null = null,
+    ) => {
+      setClienteDaVenda(cliente);
+      setMostrarCadastroRapido(false);
+      setNomeCliente("");
+      setTelefoneCliente("");
+      setShowPaymentDialog(true);
+  };
+
+    useEffect(() => {
+    setClientesEncontrados([]);
+
+    const busca = nomeCliente.trim();
+    if (!mostrarCadastroRapido || busca.length < 2) return;
+
+    let cancelado = false;
+    const timer = setTimeout(async () => {
+      try {
+        const clientes = await clienteService.listar(busca);
+        if (!cancelado) setClientesEncontrados(clientes.slice(0, 5));
+      } catch {
+        if (!cancelado) toast.error("Não foi possível buscar clientes.");
+      }
+    }, 300);
+
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+  }, [mostrarCadastroRapido, nomeCliente]);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const [currentTime, setCurrentTime] = useState(new Date());
 
-  // Novo estado para controlar o modal de troco:
-  const [showCashModal, setShowCashModal] = useState(false);
-
+  const [clienteDaVenda, setClienteDaVenda] =
+    useState<Pick<Cliente, "id" | "nome"> | null>(null);
+  const [clientesEncontrados, setClientesEncontrados] = useState<Cliente[]>([]);  
 
   // Focus search on mount
   useEffect(() => {
@@ -75,7 +101,7 @@ const seguirParaPagamento = () => {
 
       if (e.target instanceof HTMLElement && e.target.closest('[role="dialog"]')) return;    
 
-      if (mostrarCadastroRapido || showPaymentDialog || showCashModal) return;
+      if (mostrarCadastroRapido || showPaymentDialog) return;
 
       // 🟢 F2: Focar na busca
       if (e.key === "F2" || e.code === "F2") {
@@ -109,7 +135,7 @@ const seguirParaPagamento = () => {
     // Ele faz o evento ser interceptado ANTES de qualquer outro elemento da tela
     window.addEventListener("keydown", handleKeyPress, true);
     return () => window.removeEventListener("keydown", handleKeyPress, true);
-  }, [search, cart, mostrarCadastroRapido, showPaymentDialog, showCashModal]);
+  }, [search, cart, mostrarCadastroRapido, showPaymentDialog]);
 
   // ⏰ Relógio ao vivo
   useEffect(() => {
@@ -196,6 +222,7 @@ const seguirParaPagamento = () => {
         cart,
         total: getTotal(),
         paymentMethod: method,
+        clienteDaVenda,
       },
     });
   };
@@ -445,9 +472,9 @@ const seguirParaPagamento = () => {
           onInteractOutside={(evento) => evento.preventDefault()}
         >
           <DialogHeader>
-            <DialogTitle>Cadastrar cliente</DialogTitle>
+            <DialogTitle>Cliente da venda (opcional)</DialogTitle>
             <DialogDescription>
-              Informe o nome e o telefone ou feche no X para seguir ao pagamento.
+              Digite o nome para buscar um cliente ou informe nome e telefone para cadastrar.
             </DialogDescription>
           </DialogHeader>
 
@@ -468,9 +495,9 @@ const seguirParaPagamento = () => {
               setSalvandoCliente(true);
 
               try {
-                await clienteService.criar({ nome, telefone });
+                const cliente = await clienteService.criar({ nome, telefone });
                 toast.success("Cliente cadastrado com sucesso!");
-                seguirParaPagamento();
+                seguirParaPagamento(cliente);
               } catch (erro) {
                 toast.error(
                   erro instanceof Error && erro.message !== "[object Object]"
@@ -497,6 +524,19 @@ const seguirParaPagamento = () => {
               />
             </div>
 
+            {clientesEncontrados.map((cliente) => (
+              <Button
+                key={cliente.id}
+                type="button"
+                variant="outline"
+                className="w-full justify-start"
+                disabled={salvandoCliente}
+                onClick={() => seguirParaPagamento(cliente)}
+              >
+                {cliente.nome}{cliente.telefone ? ` · ${cliente.telefone}` : ""}
+              </Button>
+            ))}            
+
             <div className="space-y-1">
               <label htmlFor="pdv-cliente-telefone" className="text-sm font-medium">
                 Telefone
@@ -514,6 +554,14 @@ const seguirParaPagamento = () => {
             </div>
 
             <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={salvandoCliente}
+              onClick={() => seguirParaPagamento()}
+            >
+              Continuar sem cliente
+            </Button>              
               <Button type="submit" disabled={salvandoCliente}>
                 {salvandoCliente ? "Salvando..." : "Salvar cliente e continuar"}
               </Button>

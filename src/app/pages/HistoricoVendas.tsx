@@ -702,64 +702,6 @@ const handleImprimir = async (venda: VendaHistorico) => {
         </div>
       </div>
 
-            {podeExportar && (
-        <div className="rounded-2xl border bg-white p-4 space-y-3">
-          <div>
-            <h2 className="text-sm font-semibold">
-              Baixar relatório de vendas
-            </h2>
-
-            {filtrosAlterados ? (
-              <p className="mt-1 text-xs text-amber-800">
-                Clique em Aplicar Filtros para atualizar a consulta
-                antes de exportar.
-              </p>
-            ) : (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Período:{" "}
-                {filtrosAplicados?.dataInicio
-                  .split("-")
-                  .reverse()
-                  .join("/")}{" "}
-                a{" "}
-                {filtrosAplicados?.dataFim
-                  .split("-")
-                  .reverse()
-                  .join("/")}
-                . A busca por ID ou operador também será considerada.
-              </p>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              disabled={
-                loading || filtrosAlterados || exportando !== null
-              }
-              onClick={() => exportarRelatorio("pdf")}
-            >
-              {exportando === "pdf"
-                ? "Gerando PDF..."
-                : "Baixar PDF"}
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              disabled={
-                loading || filtrosAlterados || exportando !== null
-              }
-              onClick={() => exportarRelatorio("xml")}
-            >
-              {exportando === "xml"
-                ? "Gerando XML..."
-                : "Baixar XML"}
-            </Button>
-          </div>
-        </div>
-      )}
-
       {/* 📋 TABELA DE VENDAS */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         {loading ? (
@@ -836,6 +778,64 @@ const handleImprimir = async (venda: VendaHistorico) => {
 
       {podeExportar && <XmlsComprasHistorico />}
 
+      {podeExportar && (
+        <div className="rounded-2xl border bg-white p-4 space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold">
+              Baixar relatório de vendas
+            </h2>
+
+            {filtrosAlterados ? (
+              <p className="mt-1 text-xs text-amber-800">
+                Clique em Aplicar Filtros para atualizar a consulta
+                antes de exportar.
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Período:{" "}
+                {filtrosAplicados?.dataInicio
+                  .split("-")
+                  .reverse()
+                  .join("/")}{" "}
+                a{" "}
+                {filtrosAplicados?.dataFim
+                  .split("-")
+                  .reverse()
+                  .join("/")}
+                . A busca por ID ou operador também será considerada.
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              disabled={
+                loading || filtrosAlterados || exportando !== null
+              }
+              onClick={() => exportarRelatorio("pdf")}
+            >
+              {exportando === "pdf"
+                ? "Gerando PDF..."
+                : "Baixar PDF"}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              disabled={
+                loading || filtrosAlterados || exportando !== null
+              }
+              onClick={() => exportarRelatorio("xml")}
+            >
+              {exportando === "xml"
+                ? "Gerando XML..."
+                : "Baixar XML"}
+            </Button>
+          </div>
+        </div>
+      )}      
+
       {/* 🔍 MODAL DE DETALHES E REIMPRESSÃO */}
       {modalAberto && vendaSelecionada && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
@@ -857,6 +857,14 @@ const handleImprimir = async (venda: VendaHistorico) => {
             </div>
 
             {/* Dados do Caixa e Operador */}
+              {vendaSelecionada.cliente_nome && (
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span>Cliente</span>
+                  <span className="font-semibold text-slate-800">
+                    {vendaSelecionada.cliente_nome}
+                  </span>
+                </div>
+              )}            
             <div className="bg-slate-50 p-3 rounded-xl text-xs space-y-1">
               <div className="flex justify-between text-slate-600">
                 <span>Operador:</span>

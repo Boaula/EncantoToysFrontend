@@ -74,6 +74,7 @@ const [pagamentos, setPagamentos] = useState<PagamentoFormulario[]>(
   // Estados de Interface e Processamento
   const [cpfCliente, setCpfCliente] = useState("");
   const [erroCpf, setErroCpf] = useState("");
+  const [mostrarCpf, setMostrarCpf] = useState(false);
   const [salvandoVenda, setSalvandoVenda] = useState(false);
   const [imprimindo, setImprimindo] = useState(false);
   const [emitindoNfce, setEmitindoNfce] = useState(false);
@@ -182,7 +183,10 @@ const handleFinalizarVenda = async () => {
       );
 
       // 🟢 AQUI: Adicionado "as any" para destravar a validação do TypeScript
-      const resposta = await pdvService.registrarVenda(payloadVenda);
+      const resposta = await pdvService.registrarVenda({
+        ...payloadVenda,
+        cliente_id: stateData.clienteDaVenda?.id,
+      });
       const idVendaReal = resposta.venda_id || resposta.id;
 
       setVendaIdReal(Number(idVendaReal));
@@ -345,126 +349,141 @@ const handleFinalizarVenda = async () => {
     }
   };
 
+  const formatarReais = (valor: number) =>
+    valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+  const mostrarAjustes = !pagamentoEmDinheiro || ajustandoTotal;
+  const campoCpfAberto = mostrarCpf || Boolean(erroCpf);
+  const itens = venda.getItens();  
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-cyan-100 via-sky-50 to-orange-100 p-4 md:p-8 flex items-center justify-center">
-      <div className="w-full max-w-2xl bg-gray-400 rounded-3xl border-4 border-orange-400 shadow-2xl overflow-hidden">
-        {/* CABEÇALHO */}
-        <div className="bg-cyan-400 p-5 px-6 flex items-center justify-between border-b-4 border-cyan-500">
-          <div>
-            <span className="text-[11px] uppercase font-black text-amber-950 bg-amber-300/90 px-2.5 py-0.5 rounded-md inline-block">
-              ★ ENCANTO TOYS
-            </span>
-            <h1 className="text-xl font-black text-slate-900 mt-1">{ajustandoTotal ? "Ajustar total da venda" : "Confirmação de Venda"}</h1>
-          </div>
-          <div className="text-right">
-            <span className="text-xs font-black text-cyan-950 bg-white/90 px-3 py-1 rounded-full shadow-xs">
-              👤 {operadorAtual}
-            </span>
-          </div>
-        </div>
+    <div className="min-h-screen bg-background px-3 py-4 text-foreground sm:px-6">
+      <div className="mx-auto w-full max-w-xl overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-sm">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 px-4 py-3">
+          <h1 className="text-lg font-semibold">
+            {ajustandoTotal ? "Ajustar total da venda" : "Confirmação de venda"}
+          </h1>
+          <span className="text-xs text-muted-foreground">{operadorAtual}</span>
+        </header>
 
-        <div className="p-6 md:p-8 space-y-5">
-          {/* PAINEL DE TOTAL FINAL */}
-          <div className="bg-white rounded-2xl p-6 text-center shadow-xl border-2 border-cyan-400 space-y-2">
-            <span className="text-xs font-black uppercase text-slate-500 block">Valor Total a Pagar</span>
-            <div className="text-5xl font-black text-slate-900 font-mono">
-              {venda.getTotalFinal().toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+        <div className="space-y-3 p-4">
+          <section className="rounded-lg bg-muted px-3 py-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span className="text-sm font-medium">Total a pagar</span>
+              <strong className="text-2xl tabular-nums">
+                {formatarReais(venda.getTotalFinal())}
+              </strong>
             </div>
-
-            {/* Subdetalhamento se houver acréscimo/desconto */}
-            {(venda.getValorCalculadoDesconto() > 0 || venda.getValorCalculadoAcrescimo() > 0) && (
-              <div className="flex justify-center gap-4 text-xs font-bold pt-1">
-                <span className="text-slate-500">Subtotal: R$ {venda.getSubtotal().toFixed(2)}</span>
+            {(venda.getValorCalculadoDesconto() > 0 ||
+              venda.getValorCalculadoAcrescimo() > 0) && (
+              <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                <span>Subtotal {formatarReais(venda.getSubtotal())}</span>
                 {venda.getValorCalculadoDesconto() > 0 && (
-                  <span className="text-rose-600">- Desconto: R$ {venda.getValorCalculadoDesconto().toFixed(2)}</span>
+                  <span>Desconto −{formatarReais(venda.getValorCalculadoDesconto())}</span>
                 )}
                 {venda.getValorCalculadoAcrescimo() > 0 && (
-                  <span className="text-emerald-600">+ Acréscimo: R$ {venda.getValorCalculadoAcrescimo().toFixed(2)}</span>
+                  <span>Acréscimo +{formatarReais(venda.getValorCalculadoAcrescimo())}</span>
                 )}
               </div>
             )}
-          </div>
+          </section>
 
-          {/* PAINEL DE DESCONTO E ACRÉSCIMO */}
-          {(!pagamentoEmDinheiro || ajustandoTotal) && (
+          {mostrarAjustes && (
             <PainelDescontoAcrescimo
               descontoVal={descontoVal}
               descontoTipo={descontoTipo}
               acrescimoVal={acrescimoVal}
               acrescimoTipo={acrescimoTipo}
-              onDescontoChange={(val, tipo) => {
-                setDescontoVal(val);
+              onDescontoChange={(valor, tipo) => {
+                setDescontoVal(valor);
                 setDescontoTipo(tipo);
               }}
-              onAcrescimoChange={(val, tipo) => {
-                setAcrescimoVal(val);
+              onAcrescimoChange={(valor, tipo) => {
+                setAcrescimoVal(valor);
                 setAcrescimoTipo(tipo);
               }}
             />
           )}
 
           {!ajustandoTotal && (
-            <>
-              <PainelPagamentos
-                total={venda.getTotalFinal()}
-                pagamentos={pagamentos}
-                onChange={setPagamentos}
-                disabled={salvandoVenda || modalAberto || vendaIdReal !== null}
-              />
-
-              <CampoCpf value={cpfCliente} erro={erroCpf} onChange={handleCpfChange} />
-            </>
-          )}
-
-          {(!pagamentoEmDinheiro || ajustandoTotal) && (
-            <CampoCpf
-              value={cpfCliente}
-              erro={erroCpf}
-              onChange={handleCpfChange}
+            <PainelPagamentos
+              total={venda.getTotalFinal()}
+              pagamentos={pagamentos}
+              onChange={setPagamentos}
+              disabled={salvandoVenda || modalAberto || vendaIdReal !== null}
             />
           )}
 
-          {/* LISTA DE ITENS */}
-          <div className="bg-white rounded-2xl p-4 shadow-lg space-y-2">
-            <h3 className="font-extrabold text-xs uppercase text-slate-800 flex items-center gap-1.5">
-              🛍️ Itens no Carrinho ({venda.getItens().length})
-            </h3>
-            <div className="max-h-40 overflow-y-auto divide-y divide-slate-100">
-              {venda.getItens().map((item, idx) => (
-                <div key={idx} className="py-2 flex justify-between text-xs">
-                  <span className="font-extrabold text-slate-800">{item.quantidade}x {item.nome}</span>
-                  <span className="font-black font-mono">
-                    {(item.quantidade * item.precoUnitario).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
+          {mostrarAjustes && (
+            <div className="space-y-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-expanded={campoCpfAberto}
+                aria-controls="documento-cliente"
+                onClick={() => setMostrarCpf(!campoCpfAberto)}
+                disabled={Boolean(erroCpf)}
+              >
+                {campoCpfAberto ? "Ocultar CPF" : cpfCliente ? "Editar CPF" : "+ CPF"}
+              </Button>
 
-          {/* BOTÕES DE AÇÃO */}
-          <div className="pt-2 flex gap-3">
-            <Button 
-              onClick={() => {
-                if (pagamentoEmDinheiro && !ajustandoTotal) {
-                  setAjustandoTotal(true);
-                } else {
-                  navigate("/pdv");
-                }
-              }}
-              disabled={salvandoVenda} className="w-1/3 bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-xs rounded-xl">
-              ← Voltar
-            </Button>
-            <Button 
-              onClick={ajustandoTotal ? continuarParaPagamento : handleFinalizarVenda} 
-              disabled={salvandoVenda || venda.getItens().length === 0} className="w-2/3 bg-cyan-300 hover:bg-cyan-200 text-slate-950 font-black text-sm uppercase rounded-xl">
-              {salvandoVenda
-                ? "⏳ Gravando Venda..."
-                : ajustandoTotal
-                  ? "Continuar para o pagamento"
-                  : "✓ Concluir e Gravar Venda"}
-            </Button>
-          </div>
+              <div id="documento-cliente" hidden={!campoCpfAberto}>
+                {campoCpfAberto && (
+                  <CampoCpf
+                    value={cpfCliente}
+                    erro={erroCpf}
+                    onChange={handleCpfChange}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+
+          <details className="rounded-lg border border-border/40 px-3 py-2">
+            <summary className="cursor-pointer text-sm font-medium">
+              Itens da venda ({itens.length})
+            </summary>
+            <ul className="mt-2 max-h-32 divide-y divide-border/30 overflow-y-auto">
+              {itens.map((item, indice) => (
+                <li key={`${item.id}-${indice}`} className="flex justify-between gap-3 py-1.5 text-sm">
+                  <span>{item.quantidade}× {item.nome}</span>
+                  <span className="shrink-0 tabular-nums">
+                    {formatarReais(item.quantidade * item.precoUnitario)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
         </div>
+
+        <footer className="flex flex-wrap justify-end gap-2 border-t border-border/40 px-4 py-3">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={salvandoVenda}
+            onClick={() => {
+              if (pagamentoEmDinheiro && !ajustandoTotal) {
+                setAjustandoTotal(true);
+              } else {
+                navigate("/pdv");
+              }
+            }}
+          >
+            Voltar
+          </Button>
+          <Button
+            type="button"
+            disabled={salvandoVenda || itens.length === 0}
+            onClick={ajustandoTotal ? continuarParaPagamento : handleFinalizarVenda}
+          >
+            {salvandoVenda
+              ? "Gravando venda…"
+              : ajustandoTotal
+                ? "Continuar para o pagamento"
+                : "Concluir e gravar venda"}
+          </Button>
+        </footer>
       </div>
 
       {/* MODAIS COMPONENTIZADOS */}

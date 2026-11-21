@@ -85,17 +85,11 @@ export function PainelPagamentos({
   return (
     <fieldset
       disabled={disabled}
-      className="rounded-2xl border bg-white p-4 space-y-4"
+      className="min-w-0 rounded-lg border border-border/40 bg-muted/40 p-3 space-y-2"
     >
       <legend className="px-2 font-semibold">
         Pagamento
       </legend>
-
-      <p className="text-sm text-slate-600">
-        {dividido
-          ? "Informe quanto será pago em cada método."
-          : "Use um método ou adicione outro para dividir o pagamento."}
-      </p>
 
       {pagamentos.map((pagamento, indice) => {
         const valor = dividido
@@ -115,7 +109,7 @@ export function PainelPagamentos({
         return (
           <div
             key={pagamento.id}
-            className="rounded-xl border p-3 space-y-3"
+            className="rounded-md border border-border/30 bg-card p-2.5 space-y-2"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">

@@ -6,27 +6,32 @@ interface Props {
 
 export function CampoCpf({ value, erro, onChange }: Props) {
   return (
-    <div className="bg-white rounded-2xl p-4 shadow-lg space-y-2">
-      <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
-        📄 CPF / CNPJ na Nota Fiscal (Opcional)
+    <div className="space-y-1.5 rounded-lg border border-border/40 bg-muted/40 p-3">
+      <label
+        htmlFor="cpf-cnpj-cliente"
+        className="block text-sm font-medium text-muted-foreground"
+      >
+        CPF / CNPJ na nota fiscal (opcional)
       </label>
+
       <input
+        id="cpf-cnpj-cliente"
         type="text"
+        inputMode="numeric"
         placeholder="000.000.000-00"
         value={value}
         onChange={onChange}
-        className={`w-full h-11 px-3 border-2 ${
-          erro ? "border-red-500 bg-red-50" : "border-slate-200"
-        } rounded-xl font-mono text-sm focus:border-cyan-400 outline-none text-slate-800 font-bold transition-colors`}
+        aria-invalid={Boolean(erro)}
+        aria-describedby={erro ? "erro-cpf-cnpj" : undefined}
+        className={`h-9 w-full rounded-md border bg-input-background px-3 text-sm focus-visible:outline-ring ${
+          erro ? "border-destructive" : "border-border/40"
+        }`}
       />
-      {erro ? (
-        <span className="text-xs text-red-600 font-extrabold block flex items-center gap-1">
-          ⚠️ {erro}
-        </span>
-      ) : (
-        <span className="text-[10px] text-slate-400 block font-medium">
-          Deixe em branco caso o cliente não queira CPF na nota.
-        </span>
+
+      {erro && (
+        <p id="erro-cpf-cnpj" role="alert" className="text-xs text-destructive">
+          {erro}
+        </p>
       )}
     </div>
   );

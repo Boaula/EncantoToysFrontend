@@ -115,6 +115,7 @@ export interface PagamentoVendaHistorico {
 export interface VendaPayload {
   usuario_id?: number;
   caixa_id?: number;
+  cliente_id?: number;
 
   forma_pagamento?: string;
   pagamentos?: PagamentoVendaPayload[];
@@ -166,6 +167,7 @@ export interface VendaHistorico {
   data_venda: string;
   sincronizado: boolean;
   caixa_id?: number;
+  cliente_nome?: string | null;
   usuario_id?: number;
   nome_usuario?: string;
   itens: ItemVendaHistorico[];
