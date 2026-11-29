@@ -18,6 +18,8 @@ import {
   textoMonetario,
 } from "../../services/pagamentosVenda";
 
+import {obterTemaSazonal} from "../../models/temaSazonal"
+
 
 export function PDV() {
   const [search, setSearch] = useState("");
@@ -231,10 +233,28 @@ const [salvandoCliente, setSalvandoCliente] = useState(false);
 
   const getItemsCount = () => cart.reduce((sum, item) => sum + item.quantity, 0);
 
+  const tema = obterTemaSazonal(currentTime);  
+
   return (
     <div className="h-screen flex flex-col bg-accent/20">
-      {/* Header */}
-      <div className="bg-white border-b border-border p-4">
+      <div
+        className={`relative shrink-0 bg-white border-b border-border px-4 pb-4 ${
+          tema ? "pt-8" : "pt-4"
+        }`}
+      >
+        {tema && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-7"
+            style={{
+              backgroundImage: `url(${tema.topo})`,
+              backgroundPosition: "left center",
+              backgroundRepeat: "repeat-x",
+              backgroundSize: "min(100%, 800px) auto",
+              filter: `drop-shadow(0 0 3px ${tema.glow})`,
+            }}
+          />
+        )}
         <div className="flex items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl text-primary font-bold">Ponto de Venda</h1>

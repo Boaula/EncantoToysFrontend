@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from "react";
+import { useMemo, useEffect, useState, type CSSProperties } from "react";
 
 import texto from "../../assets/LogoEncantoToys/texto.png";
 import foguete from "../../assets/LogoEncantoToys/foguete.png";
@@ -6,6 +6,7 @@ import chama from "../../assets/LogoEncantoToys/chama.png";
 import rastro from "../../assets/LogoEncantoToys/rastro.png";
 import particulas from "../../assets/LogoEncantoToys/particulas.png";
 
+import {obterTemaSazonal} from "../../models/temaSazonal"
 import { LogoAnimator } from "../../models/LogoAnimator";
 
 interface LogoEncantoAnimadaProps {
@@ -52,6 +53,20 @@ export function LogoEncantoAnimada({
 
   const animationVariables =
     animator.createCSSVariables() as CSSProperties;
+
+const [tema, setTema] = useState(() => obterTemaSazonal());
+
+useEffect(() => {
+  const atualizarTema = () => setTema(obterTemaSazonal());
+  const timer = window.setInterval(atualizarTema, 30_000);
+
+  window.addEventListener("focus", atualizarTema);
+
+  return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", atualizarTema);
+    };
+  }, []);    
 
   return (
     <>
@@ -106,12 +121,13 @@ export function LogoEncantoAnimada({
             FOGUETE
             ===================================================== */}
 
-        <img
-          src={foguete}
-          alt=""
-          draggable={false}
-          className="logo-camada logo-foguete"
-        />
+        <div className="logo-camada logo-foguete">
+          <img src={foguete} alt="" draggable={false} className="logo-camada" />
+
+          {tema && (
+            <img src={tema.logo} alt="" draggable={false} className="logo-camada" />
+          )}
+        </div>
 
         {/* =====================================================
             TEXTO

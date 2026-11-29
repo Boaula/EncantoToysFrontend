@@ -19,10 +19,13 @@ import { pdvService, VendaHistorico, FiltrosHistorico } from "../../services/api
 import { invoke } from "@tauri-apps/api/core";
 
 import { formatarPagamentosCupom } from "../../services/printerService";
+import { baixarDocumento } from "../../services/downloadDocumento";
 
 import {
   FORMAS_PAGAMENTO,
   normalizarFormaPagamento,
+  formatarCentavos,
+  totalEmCentavos,
 } from "../../services/pagamentosVenda";
 
 import { relatorioVendasService } from "../../services/api";
@@ -69,46 +72,6 @@ function resumoPagamentos(venda: VendaHistorico): string {
       ),
     ),
   ].join(" + ");
-}
-
-async function salvarDocumento(
-  conteudo: Blob,
-  nome: string
-): Promise<string> {
-  const executandoNoTauri =
-    "__TAURI_INTERNALS__" in window ||
-    "__TAURI__" in window;
-
-  if (executandoNoTauri) {
-    const bytes = new Uint8Array(await conteudo.arrayBuffer());
-
-    const caminho = await invoke<string>("salvar_documento", {
-      nome,
-      conteudo: Array.from(bytes),
-    });
-
-    return `Arquivo salvo em: ${caminho}`;
-  }
-
-  const endereco = URL.createObjectURL(conteudo);
-  const link = document.createElement("a");
-
-  link.href = endereco;
-  link.download = nome;
-  document.body.appendChild(link);
-
-  try {
-    link.click();
-  } finally {
-    link.remove();
-
-    window.setTimeout(
-      () => URL.revokeObjectURL(endereco),
-      60_000
-    );
-  }
-
-  return "Download solicitado ao navegador.";
 }
 
 export function HistoricoVendas() {
@@ -207,12 +170,51 @@ export function HistoricoVendas() {
   });
 
   // 📊 Cálculo das Métricas Rápidas
-  const totalVendido = vendasFiltradas.reduce((acc, v) => acc + Number(v.total || 0), 0);
-  const totalItensVendidos = vendasFiltradas.reduce(
-    (acc, v) => acc + v.itens.reduce((sum, item) => sum + item.quantidade, 0),
-    0
+  const formaAplicada = filtrosAplicados?.formaPagamento ?? "";
+  const metodoFiltrado =
+    formaAplicada && formaAplicada !== "MISTO"
+      ? normalizarFormaPagamento(formaAplicada)
+      : null;
+  const nomeFiltro = metodoFiltrado ? nomeMetodoPagamento(formaAplicada) : "";
+
+  const ehMisto = (venda: VendaHistorico) =>
+    venda.forma_pagamento.trim().replace(/^FormaPagamento\./i, "").toUpperCase() === "MISTO";
+
+  const valorNoFiltro = (venda: VendaHistorico) => {
+    if (!metodoFiltrado || !ehMisto(venda)) {
+      return totalEmCentavos(Number(venda.total));
+    }
+
+    return (venda.pagamentos ?? []).reduce((soma, parcela) => {
+      if (normalizarFormaPagamento(parcela.forma_pagamento) === metodoFiltrado) {
+        return soma + totalEmCentavos(Number(parcela.valor));
+      }
+      return soma;
+    }, 0n);
+  };
+
+  const rotuloPagamento = (venda: VendaHistorico) => {
+    if (!ehMisto(venda)) return nomeMetodoPagamento(venda.forma_pagamento);
+    if (metodoFiltrado === "PIX") return "Pagamento.PIXemMISTO";
+    return metodoFiltrado ? `${nomeFiltro} (misto)` : "Misto";
+  };
+
+  const totalVendido = vendasFiltradas.reduce(
+    (soma, venda) => soma + valorNoFiltro(venda),
+    0n,
   );
-  const ticketMedio = vendasFiltradas.length > 0 ? totalVendido / vendasFiltradas.length : 0;
+
+  const totalItensVendidos = vendasFiltradas.reduce(
+    (soma, venda) => soma + venda.itens.reduce(
+      (subtotal, item) => subtotal + item.quantidade, 0,
+    ),
+    0,
+  );
+
+  const quantidade = BigInt(vendasFiltradas.length);
+  const ticketMedio = quantidade > 0n
+    ? (totalVendido + quantidade / 2n) / quantidade
+    : 0n;
 
   const exportarRelatorio = async (formato: "pdf" | "xml") => {
     if (
@@ -238,12 +240,8 @@ export function HistoricoVendas() {
         }
       );
 
-      const mensagem = await salvarDocumento(
-        arquivo.conteudo,
-        arquivo.nome
-      );
+      await baixarDocumento(arquivo.conteudo, arquivo.nome);
 
-      toast.success(mensagem, { duration: 10_000 });
     } catch (erro: unknown) {
       toast.error(
         erro instanceof Error
@@ -305,12 +303,8 @@ function XmlsComprasHistorico() {
     try {
       const conteudo = await xmlCompraService.baixar(arquivo.id);
 
-      const mensagem = await salvarDocumento(
-        conteudo,
-        `compra_${arquivo.id}.xml`
-      );
-
-      toast.success(mensagem, { duration: 10_000 });
+      await baixarDocumento(conteudo, `compra_${arquivo.id}.xml`);
+      
     } catch (falha: unknown) {
       toast.error(
         falha instanceof Error
@@ -596,9 +590,11 @@ const handleImprimir = async (venda: VendaHistorico) => {
             <DollarSign className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs font-semibold text-slate-400">TOTAL VENDIDO</p>
+            <p className="text-xs font-semibold text-slate-400">
+              {metodoFiltrado ? "TOTAL EM " + nomeFiltro.toUpperCase() : "TOTAL VENDIDO"}
+            </p>
             <p className="text-xl font-black text-slate-800">
-              R$ {totalVendido.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+              {formatarCentavos(totalVendido)}
             </p>
           </div>
         </div>
@@ -620,9 +616,11 @@ const handleImprimir = async (venda: VendaHistorico) => {
             <CreditCard className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs font-semibold text-slate-400">TICKET MÉDIO</p>
+            <p className="text-xs font-semibold text-slate-400">
+              {metodoFiltrado ? "MÉDIA EM " + nomeFiltro.toUpperCase() : "TICKET MÉDIO"}
+            </p>
             <p className="text-xl font-black text-slate-800">
-              R$ {ticketMedio.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+              {formatarCentavos(ticketMedio)}
             </p>
           </div>
         </div>
@@ -671,6 +669,7 @@ const handleImprimir = async (venda: VendaHistorico) => {
               <option value="PIX">PIX</option>
               <option value="CARTAO_CREDITO">Cartão de Crédito</option>
               <option value="CARTAO_DEBITO">Cartão de Débito</option>
+              <option value="MISTO">Pagamento misto</option>
             </select>
           </div>
 
@@ -724,7 +723,9 @@ const handleImprimir = async (venda: VendaHistorico) => {
                   <th className="p-3">Operador</th>
                   <th className="p-3">Pagamento</th>
                   <th className="p-3">Status Sync</th>
-                  <th className="p-3">Valor Total</th>
+                  <th className="p-3">
+                    {metodoFiltrado ? `Valor em ${nomeFiltro}` : "Valor Total"}
+                  </th>
                   <th className="p-3 text-right pr-4">Ações</th>
                 </tr>
               </thead>
@@ -739,7 +740,7 @@ const handleImprimir = async (venda: VendaHistorico) => {
                       <td className="p-3 font-medium">{venda.nome_usuario || "Operador"}</td>
                       <td className="p-3">
                         <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                          {venda.forma_pagamento.replace("_", " ")}
+                          {rotuloPagamento(venda)}
                         </span>
                       </td>
                       <td className="p-3">
@@ -754,7 +755,7 @@ const handleImprimir = async (venda: VendaHistorico) => {
                         )}
                       </td>
                       <td className="p-3 font-black text-emerald-600">
-                        R$ {Number(venda.total).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                        {formatarCentavos(valorNoFiltro(venda))}
                       </td>
                       <td className="p-3 text-right pr-4 space-x-2">
                         <button

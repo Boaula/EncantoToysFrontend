@@ -725,6 +725,24 @@ export const clienteService = {
 export const fiscalService = {
   // Dispara a emissão na Focus/SEFAZ para uma venda já salva
   // Passa o cpfCliente opcional no body para o backend
+
+    baixarDanfe: async (vendaId: number) => {
+    const token = localStorage.getItem("@EncantoToys:token");
+    const resposta = await fetch(`${API_URL}/fiscal/vendas/${vendaId}/danfe`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!resposta.ok) {
+      const erro = await resposta.json().catch(() => null);
+      throw new Error(erro?.detail || "Não foi possível baixar o DANFE.");
+    }
+
+    const conteudo = await resposta.blob();
+    const extensao = conteudo.type.startsWith("text/html") ? "html" : "pdf";
+
+    return { conteudo, nome: `danfe-nfce-${vendaId}.${extensao}` };
+  },
+
   emitirNfce: async (vendaId: number, cpfCliente?: string) => {
     const token = localStorage.getItem("@EncantoToys:token");
     const response = await fetch(`${API_URL}/fiscal/emitir-nfce/${vendaId}`, {

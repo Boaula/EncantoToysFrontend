@@ -3,6 +3,7 @@ import { Card, CardContent } from "./ui/card";
 import { Button } from "./ui/button";
 import { Download, FolderOpen } from "lucide-react";
 import { toast } from "sonner";
+import { baixarDocumento } from "../../services/downloadDocumento";
 import {
   xmlCompraService,
   type ListagemXmlsCompras,
@@ -33,41 +34,17 @@ export function XmlsComprasArquivados() {
   };
 
   const baixar = async (arquivo: XmlCompraArquivado) => {
+    if (baixandoId !== null) return;
     setBaixandoId(arquivo.id);
-    let endereco: string | null = null;
 
     try {
       const conteudo = await xmlCompraService.baixar(arquivo.id);
-      endereco = URL.createObjectURL(conteudo);
-
-      const link = document.createElement("a");
-      link.href = endereco;
-      link.download = `compra_${arquivo.id}.xml`;
-
-      document.body.appendChild(link);
-
-      try {
-        link.click();
-      } finally {
-        link.remove();
-      }
-
-      toast.info("Download solicitado.");
+      await baixarDocumento(conteudo, `compra_${arquivo.id}.xml`);
     } catch (erro) {
       toast.error(
-        erro instanceof Error
-          ? erro.message
-          : "Falha ao baixar o XML."
+        erro instanceof Error ? erro.message : "Falha ao baixar o XML.",
       );
     } finally {
-      if (endereco) {
-        const enderecoParaLiberar = endereco;
-        window.setTimeout(
-          () => URL.revokeObjectURL(enderecoParaLiberar),
-          60_000
-        );
-      }
-
       setBaixandoId(null);
     }
   };

@@ -63,8 +63,13 @@ pub fn salvar_documento(
         (base, "xml")
     } else if let Some(base) = nome.strip_suffix(".pdf") {
         (base, "pdf")
+    } else if let Some(base) = nome.strip_suffix(".html") {
+        if !base.starts_with("danfe-nfce-") {
+            return Err("Nome de DANFE inválido.".to_string());
+        }
+        (base, "html")
     } else {
-        return Err("Somente arquivos PDF e XML são permitidos.".to_string());
+        return Err("Somente PDF, XML e DANFE HTML são permitidos.".to_string());
     };
 
     if base.is_empty() {

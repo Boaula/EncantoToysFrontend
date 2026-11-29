@@ -11,6 +11,12 @@ import { PainelDescontoAcrescimo } from "../components/pdv/PainelDescontoAcresci
 import { CampoCpf } from "../components/pdv/CampoCpf";
 import { ModalDanfePdf } from "../components/pdv/ModalDanfePdf";
 
+import { toast } from "sonner";
+import {
+    baixarDocumento,
+    executandoNoTauri,
+  } from "../../services/downloadDocumento";
+
 import { PainelPagamentos } from "../components/pdv/PainelPagamentos";
 import {
   normalizarFormaPagamento,
@@ -336,17 +342,25 @@ const handleFinalizarVenda = async () => {
   };
 
   const handleBaixarEConcluir = async () => {
-    if (!urlDanfeModal) return;
-    try {
-      const { openUrl } = await import("@tauri-apps/plugin-opener");
-      await openUrl(urlDanfeModal);
-    } catch {
-      window.open(urlDanfeModal, "_blank");
-    } finally {
-      setUrlDanfeModal(null);
-      setModalAberto(false);
-      navigate("/pdv");
+    if (!urlDanfeModal || !vendaIdReal) return;
+
+    if (executandoNoTauri()) {
+      try {
+        const arquivo = await fiscalService.baixarDanfe(vendaIdReal);
+        await baixarDocumento(arquivo.conteudo, arquivo.nome);
+      } catch (erro) {
+        toast.error(
+          erro instanceof Error ? erro.message : "Não foi possível salvar o DANFE.",
+        );
+        return;
+      }
+    } else {
+      window.open(urlDanfeModal, "_blank", "noopener,noreferrer");
     }
+
+    setUrlDanfeModal(null);
+    setModalAberto(false);
+    navigate("/pdv");
   };
 
   const formatarReais = (valor: number) =>

@@ -378,7 +378,7 @@ useEffect(() => {
       </aside>
 
       {/* Main Content */}
-<main className="flex-1 overflow-auto flex flex-col justify-between">
+      <main className="flex-1 overflow-auto flex flex-col justify-between">
 
 {/* ============================================================
     LICENÇA DEMO / BLOQUEIO

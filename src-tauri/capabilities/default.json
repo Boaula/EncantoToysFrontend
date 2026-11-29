@@ -9,6 +9,14 @@
     "core:default",
     "os:default",
     "os:allow-hostname",
-    "opener:default"
+    "opener:default",
+      {
+        "identifier": "opener:allow-open-path",
+        "allow": [
+          { "path": "$DOWNLOAD/EncantoToys/*.pdf" },
+          { "path": "$DOWNLOAD/EncantoToys/*.xml" },
+          { "path": "$DOWNLOAD/EncantoToys/danfe-nfce-*.html" }
+        ]
+      }
   ]
 }
