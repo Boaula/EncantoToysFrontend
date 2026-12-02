@@ -322,13 +322,7 @@ const handleFinalizarVenda = async () => {
         );
       }
 
-      const BASE_FOCUS = "https://homologacao.focusnfe.com.br";
-
-      const urlDanfePdf = resultado.caminho_danfe.startsWith("http")
-        ? resultado.caminho_danfe
-        : `${BASE_FOCUS}${resultado.caminho_danfe}`;
-
-      setUrlDanfeModal(urlDanfePdf);
+    setUrlDanfeModal(resultado.caminho_danfe);
 
     } catch (err: any) {
       alert(

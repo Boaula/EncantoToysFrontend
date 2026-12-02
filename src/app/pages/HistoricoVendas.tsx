@@ -15,7 +15,12 @@ import {
   X,
   Search,
 } from "lucide-react";
-import { pdvService, VendaHistorico, FiltrosHistorico } from "../../services/api";
+import {
+  fiscalService,
+  pdvService,
+  VendaHistorico,
+  FiltrosHistorico,
+} from "../../services/api";
 import { invoke } from "@tauri-apps/api/core";
 
 import { formatarPagamentosCupom } from "../../services/printerService";
@@ -82,6 +87,44 @@ export function HistoricoVendas() {
   const [loading, setLoading] = useState(true);
   const [vendaSelecionada, setVendaSelecionada] = useState<VendaHistorico | null>(null);
   const [modalAberto, setModalAberto] = useState(false);
+
+  const [emitindoNfce, setEmitindoNfce] = useState(false);
+
+  const handleEmitirNfce = async (venda: VendaHistorico) => {
+    if (emitindoNfce) return;
+
+    setEmitindoNfce(true);
+
+    try {
+      const resultado = await fiscalService.emitirNfce(venda.id);
+
+      if (!resultado.sucesso) {
+        throw new Error(resultado.mensagem || "A NFC-e não foi autorizada.");
+      }
+
+      toast.success("NFC-e autorizada.", {
+        action: {
+          label: "Baixar DANFC-e",
+          onClick: async () => {
+            try {
+              const arquivo = await fiscalService.baixarDanfe(venda.id);
+              await baixarDocumento(arquivo.conteudo, arquivo.nome);
+            } catch (erro) {
+              toast.error(
+                erro instanceof Error ? erro.message : "Falha ao baixar o DANFC-e.",
+              );
+            }
+          },
+        },
+      });
+    } catch (erro) {
+      toast.error(
+        erro instanceof Error ? erro.message : "Falha ao emitir a NFC-e.",
+      );
+    } finally {
+      setEmitindoNfce(false);
+    }
+  };
 
   // Estados de Filtro
   const hoje = new Date().toLocaleDateString("sv"); // Formato YYYY-MM-DD
@@ -988,18 +1031,23 @@ const handleImprimir = async (venda: VendaHistorico) => {
                 </span>
               </div>
 
-              <div className="flex gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
-                  onClick={() => setModalAberto(false)}
-                  className="flex-1 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
-                >
-                  Fechar
-                </button>
-                <button
+                  type="button"
                   onClick={() => handleImprimir(vendaSelecionada)}
-                  className="flex-1 py-2 text-xs font-semibold text-white bg-primary hover:bg-primary/90 rounded-xl transition-colors flex items-center justify-center gap-1.5 shadow-sm"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  <Printer className="w-4 h-4" /> Reimprimir Cupom
+                  <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Reimprimir cupom
+                </button>
+
+                <button
+                  type="button"
+                  disabled={emitindoNfce}
+                  onClick={() => void handleEmitirNfce(vendaSelecionada)}
+                  className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {emitindoNfce ? "Consultando…" : "Emitir NFC-e"}
                 </button>
               </div>
             </div>

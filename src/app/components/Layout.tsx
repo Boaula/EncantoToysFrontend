@@ -463,7 +463,7 @@ useEffect(() => {
 
           {/* Versão alinhada na extrema direita do rodapé */}
           <p className="text-[11px] font-mono">
-            Encanto Toys PDV v1.1.0
+            Encanto Toys PDV v1.2.2
           </p>
         </footer>
       </main>
